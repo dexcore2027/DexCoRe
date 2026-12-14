@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex">
+<meta name="description" content="DexCoRe learns hand-only dexterous retargeting from contact-consistent pairs generated offline from simulated hand–object interactions, and runs in 0.99 ms per frame on CPU.">
+<title>DexCoRe: Hand-Only Dexterous Retargeting from Offline Hand–Object Interactions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" defer></script>
+<style>
+/* Layout follows the ReDexT project page (sticky contents bar, TL;DR, segmented controls,
+   bar charts with a point panel, dark video stage). Colours come from the paper's figures:
+   blue = DexCoRe / online, green = offline object-aware, gold = glove input, Fig. 2 panel hues for stages. */
+:root {
+  --paper: #ffffff;
+  --surface: #ffffff;
+  --wash: #f2f6fa;
+  --wash-hover: #e5edf5;
+  --line: #dbe2ea;
+  --ink: #1e2329;
+  --subtle: #58616b;
+  --accent: #23609a;
+  --ours: #2e75b6;
+  --base: #858f9a;
+  --ref: #548235;
+  --ref-2: #86ab6c;
+  --human: #bf8a2e;
+  --gold-wash: #fbf4e6;
+  --gold-line: #e2c27e;
+  --gold-ink: #6b4c12;
+  --s1: #e47c24; --s2: #548235; --s3: #8163ab; --s4: #2e75b6;
+  --s1-wash: #fef5d6; --s2-wash: #e2efd9; --s3-wash: #eee6f3; --s4-wash: #e0ecf7;
+  --track: #f6f8fa;
+  --stage: #25313b;
+  --stage-2: #34444f;
+  --stage-line: #627583;
+  --video-ink: #eef3f7;
+  --video-accent: #8ebbe6;
+  --moment: #f2c46d;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 16px/1.55 var(--sans); font-synthesis: none;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+img, video { display: block; max-width: 100%; }
+math { font-family: "Latin Modern Math", "STIX Two Math", "Cambria Math", math; }
+.shell { max-width: 1020px; margin-inline: auto; }
+.skip-link { position: absolute; z-index: 9; left: 12px; top: -100px; background: var(--surface); padding: 8px 12px; }
+.skip-link:focus { top: 12px; }
+h1, h2, h3 { margin: 0; font-weight: 680; line-height: 1.22; text-wrap: balance; }
+h3 { font-size: 1.03rem; }
+p { text-wrap: pretty; }
+
+/* header + contents */
+.project-header { padding: clamp(26px, 4.4vw, 48px) 0 22px; }
+.eyebrow { margin: 0 0 10px; color: var(--subtle); font: 500 .74rem/1.4 var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.project-header h1 { max-width: 940px; font-size: clamp(1.6rem, 3.6vw, 2.4rem); font-weight: 700; letter-spacing: -.028em; }
+.paper-authors { margin: 14px 0 0; color: var(--subtle); font-size: .95rem; font-weight: 500; }
+.paper-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.paper-links a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 0 15px;
+  border: 1px solid var(--line); border-radius: 5px; background: var(--surface);
+  color: var(--ink); font-size: .86rem; font-weight: 650; text-decoration: none;
+}
+.paper-links a:hover { background: var(--wash); border-color: #9db7d1; }
+.paper-links .paper-primary { background: var(--gold-wash); border-color: var(--gold-line); color: var(--gold-ink); }
+.paper-links .paper-primary:hover { background: #f6e8c8; border-color: var(--human); }
+.contents {
+  position: sticky; top: 0; z-index: 4; display: flex; align-items: center;
+  gap: clamp(12px, 2.2vw, 28px); background: var(--paper); border-block: 1px solid var(--line);
+}
+.contents a { padding-block: 9px; color: var(--accent); font-size: .84rem; font-weight: 600; white-space: nowrap; }
+section[id] { scroll-margin-top: 50px; }
+.chapter { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line); }
+.contents + .chapter { margin-top: 20px; padding-top: 0; border-top: 0; }
+section h2 { font-size: clamp(1.2rem, 1.8vw, 1.45rem); letter-spacing: -.015em; margin-bottom: 10px; }
+.lede { margin: 0 0 14px; max-width: 76ch; font-size: .95rem; }
+
+/* overview */
+.project-tldr {
+  margin: 0 0 10px; padding: 10px 14px; border-inline-start: 3px solid var(--ours);
+  border-radius: 0 5px 5px 0; background: var(--wash); font-size: .94rem;
+}
+.project-tldr strong { margin-inline-end: 6px; color: var(--accent); }
+.project-detail { border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+.project-detail summary { padding: 8px 12px; color: var(--accent); font-size: .88rem; font-weight: 650; cursor: pointer; }
+.project-detail > p { max-width: 94ch; margin: 0; padding: 2px 13px 13px; font-size: .93rem; }
+.project-figure { margin: 14px 0 0; }
+.project-figure > a { display: block; padding: clamp(6px, 1.5vw, 15px); border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.project-figure img { width: 100%; height: auto; }
+.project-figure figcaption, .fig-caption { margin: 8px 0 0; color: var(--subtle); font-size: .85rem; }
+.project-figure.narrow { max-width: 620px; }
+
+/* controls */
+.card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+.controls-heading { justify-content: flex-start; }
+.segmented {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%;
+  padding: 3px; background: var(--wash); border: 1px solid var(--line); border-radius: 6px;
+}
+.segmented button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 33px; padding: 5px 10px;
+  border: 1px solid transparent; border-radius: 5px; background: transparent; color: var(--subtle);
+  font-size: .8rem; font-weight: 650; line-height: 1.25; white-space: nowrap;
+}
+.segmented button:hover { background: var(--wash-hover); color: var(--ink); }
+.segmented button[aria-pressed="true"] { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.segmented .swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.has-tip > span:last-child { text-decoration: underline dotted; text-underline-offset: .22em; }
+.metric-tip {
+  position: fixed; z-index: 6; width: min(19rem, calc(100vw - 24px)); padding: 8px 11px;
+  border-radius: 5px; background: var(--ink); color: #fff; font-size: .79rem; line-height: 1.45;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .2); pointer-events: none;
+}
+.metric-tip b { font-weight: 650; }
+
+/* method figure + stage panes */
+.fig-viewport {
+  position: relative; overflow: hidden; aspect-ratio: 3600 / 1227;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--surface);
+}
+.fig-canvas { position: absolute; left: 0; top: 0; width: 100%; transition: left .45s ease, top .45s ease, width .45s ease; }
+.fig-canvas img { width: 100%; height: auto; }
+.hotspot { position: absolute; padding: 0; border: 2px solid transparent; border-radius: 7px; background: transparent; }
+.hotspot:hover, .hotspot:focus-visible { border-color: var(--c); outline: none; }
+.fig-viewport.is-zoomed .hotspot.is-active { cursor: default; border-color: transparent; }
+.fig-spot {
+  position: absolute; border-radius: 7px; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 200vmax rgba(255, 255, 255, .74); transition: opacity .3s ease;
+}
+.fig-viewport.is-zoomed .fig-spot { opacity: 1; }
+.stage-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 290px); gap: 26px; margin-top: 18px; align-items: start; }
+.stage-body h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.stage-body h3 .swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.stage-body p { margin: 0 0 10px; max-width: 72ch; font-size: .93rem; }
+.eq { display: flex; align-items: center; gap: 10px; margin: 10px 0 12px; padding: 10px 14px; background: var(--wash); border-radius: 6px; }
+.eq .tex { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; }
+.eq[data-n]::after { content: "(" attr(data-n) ")"; flex: none; color: var(--subtle); font: .8rem var(--mono); }
+.tex:not(.is-math) { font: .8rem/1.5 var(--mono); color: var(--subtle); white-space: pre-wrap; }
+.eq .tex.is-math { font-size: 1.06rem; }
+.io-panel { border-left: 1px solid var(--line); padding: 4px 0 4px 18px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.badge { display: inline-flex; align-items: center; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: .72rem; font-weight: 650; }
+.badge.offline { background: var(--s2-wash); border-color: #b9d3a8; }
+.badge.online { background: var(--s4-wash); border-color: #a9c6e4; }
+.badge.object { background: var(--gold-wash); border-color: var(--gold-line); }
+.io-list { display: grid; gap: 10px; margin: 0; }
+.io-list dt { color: var(--subtle); font: 600 .68rem/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.io-list dd { margin: 2px 0 0; font-size: .86rem; }
+.micro-note { margin: 10px 0 0; color: var(--subtle); font-size: .77rem; line-height: 1.45; }
+
+/* video gallery */
+.video-condition { margin: 0 0 9px; max-width: 88ch; color: var(--subtle); font-size: .85rem; }
+.video-condition strong { color: var(--ink); font-weight: 650; }
+.case-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin-bottom: 8px; }
+.case-controls select, .case-stepper button { min-height: 34px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); }
+.case-controls select { min-width: 0; max-width: 360px; padding-inline: 8px; font-size: .88rem; }
+.case-stepper { display: flex; align-items: center; gap: 7px; }
+.case-stepper button { width: 34px; padding: 0; font-size: 1.2rem; line-height: 1; }
+.case-stepper button:hover { background: var(--wash); }
+.case-count { color: var(--subtle); font: .74rem var(--mono); white-space: nowrap; }
+.video-stage { background: var(--stage); border-radius: 6px; overflow: hidden; }
+.video-viewport { display: grid; gap: 2px; background: #11171c; }
+.video-viewport.is-tiled { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 8 / 3; }
+.video-viewport.is-tiled .tile.ours { grid-row: 1 / 3; }
+.video-viewport:not(.is-tiled) { width: min(100%, 680px); aspect-ratio: 16 / 9; margin-inline: auto; }
+.video-viewport:not(.is-tiled) .tile:not(.is-on) { display: none; }
+.tile { position: relative; margin: 0; min-width: 0; min-height: 0; overflow: hidden; background: #2a2f33; }
+.tile video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile figcaption {
+  position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 4px 9px;
+  background: rgba(28, 38, 46, .86); color: var(--video-ink); font-size: .76rem; font-weight: 650;
+  border-bottom-right-radius: 5px;
+}
+.tile .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--base); }
+.tile.ours .dot { background: var(--video-accent); }
+.tile .tag { color: var(--video-accent); font: 600 .62rem var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.video-controls { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto auto auto; align-items: center; gap: 9px; padding: 9px 10px; color: var(--video-ink); }
+.video-controls button, .video-controls select {
+  min-height: 33px; padding-inline: 8px; border: 1px solid var(--stage-line); border-radius: 5px;
+  background: var(--stage-2); color: var(--video-ink); font-size: .74rem; font-weight: 600;
+}
+.video-controls button:hover { background: #3f515e; }
+.video-controls :focus-visible { outline-color: var(--video-accent); }
+.timeline { position: relative; min-width: 0; }
+.timeline input { display: block; width: 100%; margin: 0; accent-color: var(--video-accent); }
+.moment { position: absolute; top: -8px; width: 2px; height: 8px; background: var(--moment); left: calc(8px + (100% - 16px) * var(--at, .5)); pointer-events: none; }
+.video-clock { font: .7rem/1 var(--mono); white-space: nowrap; }
+.video-options { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.video-options select { min-width: 0; }
+.video-auto-advance { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.video-auto-track { display: flex; flex: none; align-items: center; width: 22px; height: 13px; padding: 2px; border-radius: 9px; background: #7a8d9b; }
+.video-auto-track::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--video-ink); }
+.video-auto-advance[aria-checked="true"] .video-auto-track { justify-content: flex-end; background: var(--video-accent); }
+.video-auto-advance[aria-checked="true"] .video-auto-track::after { background: var(--stage); }
+.case-note { margin: 8px 0 0; min-height: 1.5em; font-size: .86rem; }
+
+/* charts */
+.adaptation-layout { display: grid; grid-template-columns: minmax(0, 3.2fr) minmax(200px, 1fr); align-items: center; gap: 24px; }
+.plot-area { min-width: 0; }
+.bar-chart {
+  display: grid; grid-template-columns: minmax(118px, 26%) minmax(0, 1fr) minmax(84px, auto);
+  align-items: center; gap: 8px 12px; font-variant-numeric: tabular-nums;
+}
+.bar-axis { grid-column: 2; display: flex; justify-content: space-between; padding-block: 2px; color: var(--subtle); font: .68rem/1.3 var(--mono); }
+.bar-label { grid-column: 1; min-width: 0; font-size: .88rem; font-weight: 630; line-height: 1.25; }
+.bar-label small { display: block; margin-top: 2px; color: var(--subtle); font-size: .72rem; font-weight: 450; }
+.bar-track {
+  grid-column: 2; position: relative; height: 24px; background-color: var(--track);
+  background-image: linear-gradient(to right, var(--line) 1px, transparent 1px);
+  background-size: calc(100% / var(--n, 4)) 100%; border-right: 1px solid var(--line);
+}
+.bar { position: absolute; left: 0; top: 5px; bottom: 5px; border-radius: 0 4px 4px 0; }
+.bar.ours { background: var(--ours); }
+.bar.base { background: var(--base); }
+.bar.ref { background: repeating-linear-gradient(135deg, var(--ref) 0 4px, var(--ref-2) 4px 7px); }
+.bar-sd { position: absolute; top: 11.5px; height: 1px; background: var(--ink); }
+.bar-sd::before, .bar-sd::after { content: ""; position: absolute; top: -3px; width: 1px; height: 7px; background: var(--ink); }
+.bar-sd::before { left: 0; }
+.bar-sd::after { right: 0; }
+.bar-sd.clipped::after { display: none; }
+.bar-value { grid-column: 3; justify-self: end; text-align: right; font: .8rem/1.35 var(--mono); }
+.bar-value small { color: var(--subtle); font-size: .7rem; }
+.bar-divider { grid-column: 1 / -1; height: 0; border-top: 1px dashed var(--line); }
+.point-panel { border-left: 1px solid var(--line); padding: 6px 0 6px 19px; }
+.case-label { margin: 0 0 4px; color: var(--subtle); font-size: .78rem; font-weight: 650; }
+.point-value { margin: 0; font: 650 1.75rem/1.15 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.point-value small { margin-left: 4px; color: var(--subtle); font: 550 .8rem var(--sans); letter-spacing: 0; }
+.point-change { margin: 7px 0 0; font-size: .82rem; }
+.point-change b { font-variant-numeric: tabular-nums; font-weight: 650; }
+.chart-observation { margin: 12px 0 0; max-width: 92ch; font-size: .9rem; }
+.source-note { margin: 8px 0 0; color: var(--subtle); font-size: .8rem; line-height: 1.53; }
+.data-detail { margin-top: 10px; }
+.data-detail summary { cursor: pointer; padding-block: 2px; color: var(--accent); font-size: .83rem; font-weight: 650; }
+.data-detail[open] summary { margin-bottom: 9px; }
+.table-scroll { overflow-x: auto; }
+.data-table { border-collapse: collapse; width: 100%; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.data-table th, .data-table td { padding: 7px 9px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.data-table th:first-child { padding-left: 0; text-align: left; }
+.data-table thead th { color: var(--subtle); font-weight: 650; }
+.data-table tbody th { font-weight: 560; }
+.data-table .ours-row > * { background: #f3f8fd; }
+
+/* real-world tasks */
+.task-grid { display: grid; grid-template-columns: 1770fr 1471fr 1283fr; gap: 18px; }
+.task-card { min-width: 0; }
+.task-card img { width: 100%; height: auto; border-radius: 6px; background: #e4e7ea; }
+.task-card h3 { margin: 10px 0 2px; font-size: .98rem; }
+.task-card h3 small { margin-left: 6px; color: var(--subtle); font: 600 .66rem var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+.task-desc { margin: 0 0 10px; min-height: 2.9em; color: var(--subtle); font-size: .8rem; line-height: 1.45; }
+.task-card .bar-chart { grid-template-columns: 62px minmax(0, 1fr) auto; gap: 6px 8px; }
+.task-card .bar-label { font-size: .78rem; }
+.task-card .bar-value { font-size: .72rem; }
+
+/* loupe magnifier */
+.zoom { position: relative; cursor: crosshair; display: block; }
+.zoom-hint { color: var(--accent); font-style: normal; font-size: .8rem; font-weight: 600; }
+.loupe {
+  position: absolute; pointer-events: none; opacity: 0; transition: opacity .12s ease;
+  width: 280px; height: 200px; border-radius: 8px;
+  border: 2px solid var(--line); box-shadow: 0 4px 18px rgba(0,0,0,.18);
+  background-repeat: no-repeat; overflow: hidden; z-index: 10;
+}
+
+/* hypotheses */
+.hyp-pane h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin-bottom: 8px; }
+.status { padding: 1px 8px; border: 1px solid #a9c6e4; border-radius: 999px; background: var(--s4-wash); color: var(--ink); font-size: .7rem; font-weight: 650; }
+.hyp-claim { margin: 0 0 14px; max-width: 84ch; font-size: .96rem; font-style: italic; }
+.hyp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
+.hyp-grid > div { padding-top: 8px; border-top: 1px solid var(--line); }
+.hyp-grid dt { color: var(--subtle); font: 600 .68rem var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.hyp-grid dd { margin: 4px 0 0; font-size: .87rem; }
+.ablations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; }
+.ablations h4 { margin: 0 0 4px; font-size: .86rem; }
+.ablations ol { margin: 0; padding-left: 1.2em; color: var(--subtle); font-size: .84rem; }
+
+/* metrics, citation */
+.protocol summary { cursor: pointer; color: var(--accent); }
+.protocol summary h2 { display: inline; color: var(--ink); }
+.protocol summary:hover h2 { color: var(--accent); }
+.protocol dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; margin: 14px 0 0; }
+.protocol dt { font-size: .86rem; font-weight: 680; }
+.protocol dd { margin: 3px 0 0; color: var(--subtle); font-size: .8rem; }
+.protocol h3 { margin-top: 18px; font-size: .92rem; }
+.setup { margin: 6px 0 0; padding-left: 1.2em; color: var(--subtle); font-size: .84rem; }
+.citation-copy { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--accent); font-size: .8rem; font-weight: 650; }
+.citation-copy:hover { background: var(--wash); }
+#citation h2 { margin-bottom: 0; }
+.citation-code { margin: 0; padding: 11px 13px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font: .78rem/1.5 var(--mono); }
+.back-link { margin: 18px 0 26px; text-align: right; font-size: .84rem; }
+
+@media (max-width: 760px) {
+  .contents { position: static; flex-wrap: wrap; gap: 0 12px; }
+  .contents a { padding-block: 6px; font-size: .78rem; }
+  section[id] { scroll-margin-top: 12px; }
+  .adaptation-layout, .stage-pane { grid-template-columns: 1fr; }
+  .point-panel, .io-panel { border-left: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
+  .task-grid, .hyp-grid, .ablations { grid-template-columns: 1fr; }
+  .protocol dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .video-controls { grid-template-columns: 60px minmax(0, 1fr) auto auto; }
+  .video-options { grid-column: 1 / -1; justify-content: space-between; }
+}
+@media (max-width: 600px) {
+  .video-viewport.is-tiled { grid-template-columns: 1fr; grid-template-rows: none; aspect-ratio: auto; }
+  .video-viewport.is-tiled .tile { aspect-ratio: 16 / 9; }
+  .video-viewport.is-tiled .tile.ours { grid-row: auto; }
+}
+@media (max-width: 420px) {
+  .bar-chart { grid-template-columns: minmax(92px, 32%) minmax(0, 1fr) minmax(58px, auto); gap: 7px; }
+  .protocol dl { grid-template-columns: 1fr; }
+  .segmented button { padding-inline: 7px; font-size: .74rem; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (prefers-reduced-motion: reduce) { .fig-canvas, .fig-spot { transition: none; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<main id="main" class="shell">
+  <header class="project-header" id="top">
+    <p class="eyebrow">Anonymous submission · Paper ID 1459</p>
+    <h1>DexCoRe: Hand-Only Dexterous Retargeting from Offline Hand–Object Interactions</h1>
+    <p class="paper-authors">Author names omitted for anonymous review</p>
+    <div class="paper-links">
+      <a class="paper-primary" href="assets/paper_1459.pdf">Paper PDF</a>
+      <a href="#teleop">Videos</a>
+      <a href="#citation">BibTeX</a>
+    </div>
+  </header>
+
+  <nav class="contents" aria-label="Project sections">
+    <a href="#overview">Overview</a>
+    <a href="#pipeline">Method</a>
+    <a href="#teleop">Teleoperation</a>
+    <a href="#benchmark">Simulation</a>
+    <a href="#tasks">Real world</a>
+    <a href="#protocol">Metrics</a>
+  </nav>
+
+  <!-- ============================== OVERVIEW ============================== -->
+  <section id="overview" class="chapter" aria-label="Overview">
+    <p class="project-tldr"><strong>TL;DR</strong> DexCoRe learns hand-only retargeting from contact-consistent human–robot pairs that an object-aware retargeter generates offline. At runtime it sees only glove keypoints, runs in 0.99&nbsp;ms per frame on one CPU thread, and raises mean real-world task success from 48.3–50.0% to 88.3%.</p>
+    <details class="project-detail" id="abstract">
+      <summary>Abstract</summary>
+      <p>Dexterous-hand teleoperation must bridge morphological differences between human and robot hands, which generally lack a canonical correspondence. Hand-only retargeters are practical to deploy but do not reliably preserve interaction geometry, whereas object-aware methods anchor contacts at the cost of runtime object perception. In precision grasping, we hypothesize that supervising a hand-only retargeter with offline contact-consistent pairs improves unseen-object interaction fidelity over existing baselines, narrows the gap to object-aware methods, and supports live teleoperation. We present DexCoRe, which generates these pairs offline from simulated glove-driven grasps via interaction graphs with contact memory, and runs a structured hand-only predictor with constrained kinematic decoding at 0.99&nbsp;ms on CPU. In preliminary unseen-object evaluation, DexCoRe outperforms DexPilot and GeoRT on most posture, contact, and control metrics while approaching an object-aware reference. Across three real-world tasks (cap unscrewing, nested-cup separation, and in-hand pen regrasp), it raises mean success from 50.0% for DexPilot and 48.3% for GeoRT to 88.3% with shorter timeout-capped completion times.</p>
+    </details>
+    <figure class="project-figure">
+      <a href="assets/p_fig1_teaser.jpg" aria-label="View Figure 1 at full size">
+        <img src="assets/p_fig1_teaser.jpg" width="2400" height="1134" alt="An operator's glove drives a Wuji robot hand at 0.99 ms per frame on CPU. Rows for a sheet, a block and a rod show the glove-driven simulated interaction, interaction-graph retargeting with contact memory, and the online network-plus-QP output.">
+      </a>
+      <figcaption><b>Figure 1.</b> DexCoRe retargets glove motion to a robot hand in real time without observing objects at runtime. Top: setup and CPU latency. Bottom (sheet, block, rod): (1) glove-driven human–object interactions; (2) interaction-graph retargeting with contact memory; (3) online networks and QP for joint commands.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ============================== METHOD ============================== -->
+  <section id="pipeline" class="chapter" aria-labelledby="pipeline-title">
+    <h2 id="pipeline-title">Method overview</h2>
+    <p class="lede">Correspondence is defined offline, where object geometry is available, and executed online from the hand alone. Choose a stage, or click a panel of the figure, to zoom in and see what each stage takes in and puts out.</p>
+    <div class="card-heading controls-heading">
+      <div class="segmented" id="stage-buttons" role="group" aria-label="Pipeline stage"></div>
+    </div>
+    <div class="fig-viewport" id="fig2-view">
+      <div class="fig-canvas" id="fig2-canvas">
+        <img src="assets/p_fig2_pipeline.png" width="3600" height="1227" alt="Four-panel pipeline: 1 simulated data collection, 2 offline reference generation with contact memory, 3 structured correspondence learning with five finger networks and a pinch network, 4 constrained QP decoding into joint commands at 0.99 ms per frame.">
+        <div class="fig-spot" id="fig2-spot"></div>
+      </div>
+    </div>
+    <p class="fig-caption"><b>Figure 2.</b> Overview of DexCoRe. (1) Glove-driven simulation records keypoints and object poses; (2) offline interaction-graph retargeting with contact anchors generates references; (3) five finger networks and a pinch network predict geometric targets, decoded by (4) a constrained QP into joint commands.</p>
+
+    <div class="stage-pane" data-pane="0">
+      <div class="stage-body">
+        <h3>Offline correspondence, online execution</h3>
+        <p>Offline, glove-driven grasps of simulated objects are retargeted into contact-consistent robot references (stages 1–2), and a structured hand-only predictor is trained on the resulting pairs (stage 3). Online, the predictor maps glove keypoints to robot geometric targets and a constrained QP decodes them into joint commands (stages 3–4), keeping the learned correspondence separate from known robot kinematics and joint limits.</p>
+        <div class="eq"><div class="tex display">P_t^H\in\mathbb{R}^{21\times 3}\;\xrightarrow{\ \text{networks}\ }\;\bigl(\hat y_t,\hat\theta_t,\hat r_t\bigr)\;\xrightarrow{\ \text{QP}\ }\;q_t^R\in\mathbb{R}^{20}</div></div>
+      </div>
+      <aside class="io-panel" aria-label="System input and output">
+        <ul class="badges"><li class="badge online">Runtime: hand only</li></ul>
+        <dl class="io-list">
+          <div><dt>Input</dt><dd>21 palm-frame glove keypoints per frame</dd></div>
+          <div><dt>Output</dt><dd>20 joint commands for the Wuji hand</dd></div>
+          <div><dt>Object at runtime</dt><dd>Not observed</dd></div>
+          <div><dt>Compute</dt><dd>0.99&nbsp;ms per frame (MLP 0.56 + QP 0.43), one CPU thread</dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <div class="stage-pane" data-pane="1" hidden>
+      <div class="stage-body">
+        <h3><span class="swatch" style="background:var(--s1)"></span>1 · Simulated hand–object data collection</h3>
+        <p>A virtual human hand, driven by 21 keypoints from a motion-capture glove, manipulates simulated objects in MuJoCo. Simulation gives exact object geometry and per-frame poses, with no vision-based object tracking. On each object the operator performs fingertip precision grasps, including two-finger pinches across all four thumb–finger pairs and multi-finger holds, moving between them by sliding the fingers. Each recording runs from the first fingertip contact to release.</p>
+        <div class="eq"><div class="tex display">\mathcal S=\bigl(\mathcal G,\ \{P_t^H,\,T_t\}_{t=1}^{N}\bigr),\qquad T_t\in SE(3)</div></div>
+        <p>Here <span class="tex">\mathcal G</span> is the object geometry and <span class="tex">T_t</span> its palm-frame pose. Objects vary in shape and size to cover diverse finger postures and contact geometries.</p>
+      </div>
+      <aside class="io-panel" aria-label="Stage 1 input and output">
+        <ul class="badges"><li class="badge offline">Offline</li><li class="badge object">Simulated object, exact pose</li></ul>
+        <dl class="io-list">
+          <div><dt>Input</dt><dd>Glove keypoints <span class="tex">P_t^H\in\mathbb R^{21\times 3}</span>; object geometry <span class="tex">\mathcal G</span></dd></div>
+          <div><dt>Output</dt><dd>Recording <span class="tex">\mathcal S</span> with palm-frame object poses <span class="tex">T_t</span></dd></div>
+          <div><dt>Data</dt><dd>57,427 left-hand and 63,648 right-hand frames, nine training objects, one operator</dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <div class="stage-pane" data-pane="2" hidden>
+      <div class="stage-body">
+        <h3><span class="swatch" style="background:var(--s2)"></span>2 · Offline reference generation with contact memory</h3>
+        <p>Following TopoRetarget, each frame gets a human–object and a robot–object interaction graph. They share points sampled on the object surface and the edges of a Delaunay tetrahedralization of the human graph; matching their Laplacian coordinates carries the hand's spatial relations to the object over to the robot.</p>
+        <div class="eq" data-n="1"><div class="tex display">E_{\mathrm{IM}}(q^R)=\frac{1}{|V_t^H|}\sum_i\bigl\lVert\Delta_i^R(q^R)-\Delta_i^H\bigr\rVert_2^2</div></div>
+        <p>Because the object points are a fixed sample, a contacting fingertip may have no point nearby, leaving its contact weakly constrained. Contact memory stores the closest surface point as an anchor whenever a human fingertip comes within <span class="tex">d_c</span> of the object, keeps at most <span class="tex">K</span> anchors first-in, first-out, and adds them to both graphs as shared vertices. A soft term pulls the robot keypoints next to each anchor toward their human counterparts, weighted so the contacting fingertip dominates.</p>
+        <div class="eq" data-n="2"><div class="tex display">E_m(q^R)=\Bigl\lVert a_{m,t}\sum_{j\in\mathcal N_t(m)}k_{mj}\bigl(p_{j,t}^R(q^R)-p_{j,t}^H\bigr)\Bigr\rVert_2^2</div></div>
+        <div class="eq" data-n="3"><div class="tex display">a_{m,t}=\min\Bigl(1,\frac{t-t_m+1}{T_r}\Bigr)\,\operatorname{clip}\Bigl(\frac{d_{\mathrm{out}}-\ell_{m,t}}{d_{\mathrm{out}}-d_c},0,1\Bigr)</div></div>
+        <p>The activation fades an anchor in over <span class="tex">T_r</span> steps and out as the nearest fingertip moves from <span class="tex">d_c</span> to <span class="tex">d_{\mathrm{out}}</span> away. Solving frame by frame within joint-limit and penetration bounds gives the reference trajectory:</p>
+        <div class="eq"><div class="tex display">q_t^{R*}=\arg\min_{q^R\in\mathcal Q_t}\;\lambda_{\mathrm{IM}}E_{\mathrm{IM}}+w_a\sum_m E_m+E_{\mathrm{reg}}</div></div>
+      </div>
+      <aside class="io-panel" aria-label="Stage 2 input and output">
+        <ul class="badges"><li class="badge offline">Offline</li><li class="badge object">Object used</li></ul>
+        <dl class="io-list">
+          <div><dt>Input</dt><dd>Recording <span class="tex">\mathcal S</span></dd></div>
+          <div><dt>Output</dt><dd>Contact-consistent references <span class="tex">q_t^{R*}\in\mathbb R^{20}</span></dd></div>
+          <div><dt>Object terms</dt><dd>Surface points <span class="tex">O_t</span> and up to <span class="tex">K</span> contact anchors <span class="tex">c_{m,t}</span></dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <div class="stage-pane" data-pane="3" hidden>
+      <div class="stage-body">
+        <h3><span class="swatch" style="background:var(--s3)"></span>3 · Structured correspondence learning</h3>
+        <p>Human keypoints are rigidly aligned to the robot palm via the wrist and finger bases. Five independent finger networks, one per finger, prevent cross-finger interference. Each maps the human finger's base-to-PIP and base-to-fingertip vectors to the robot's, and also predicts the robot DIP angle, because recovering PIP and DIP from the vectors alone is ill-conditioned near a straight DIP joint.</p>
+        <div class="eq"><div class="tex display">x_f^\bullet=\bigl[\,s_f^\bullet-b_f^\bullet;\;p_f^\bullet-b_f^\bullet\,\bigr]\in\mathbb R^6,\qquad \hat x_f^R=A_f\,x_f^H+c_f+\Delta x_f\bigl(x_f^H\bigr)</div></div>
+        <p>A pinch network jointly predicts the four thumb-to-finger vectors, capturing close-range coordination without the error that builds up when independently predicted fingertips are subtracted. Every module pairs an affine map with a residual MLP; the affine part starts from least squares and the residual's last layer from zero, so training begins at a smooth, predictable affine prior.</p>
+        <div class="eq"><div class="tex display">\{\hat r_k^R\}_{k=2}^{5}=\mathcal P\bigl(\{r_k^H\}_{k=2}^{5}\bigr),\qquad r_k^\bullet=p_k^\bullet-p_1^\bullet</div></div>
+        <div class="eq"><div class="tex display">\mathcal L_{\mathrm{pred}}=\mathcal L_{\mathrm{pos}}+\lambda_\theta\,\mathcal L_{\mathrm{DIP}}+\lambda_r\,\mathcal L_{\mathrm{rel}}</div></div>
+        <p>All networks train jointly against targets computed from <span class="tex">q_t^{R*}</span>. Losses of contacting fingers and active pinch vectors are upweighted during training only, so no object input is needed at runtime.</p>
+      </div>
+      <aside class="io-panel" aria-label="Stage 3 input and output">
+        <ul class="badges"><li class="badge offline">Trained offline</li><li class="badge online">Runs online</li></ul>
+        <dl class="io-list">
+          <div><dt>Input</dt><dd>Finger vectors <span class="tex">x_f^H\in\mathbb R^6</span>; thumb-to-finger vectors <span class="tex">r_k^H</span></dd></div>
+          <div><dt>Output</dt><dd><span class="tex">\hat x_f^R,\ \hat\theta_f</span> from five finger networks; <span class="tex">\hat r_k^R</span> from the pinch network</dd></div>
+          <div><dt>Object</dt><dd>Not an input; contact only reweights the training loss</dd></div>
+          <div><dt>Compute</dt><dd>MLP 0.56&nbsp;ms per frame</dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <div class="stage-pane" data-pane="4" hidden>
+      <div class="stage-body">
+        <h3><span class="swatch" style="background:var(--s4)"></span>4 · Constrained QP decoding</h3>
+        <p>Predictions enter only as soft geometric targets. The QP tracks the predicted finger vectors, DIP angles and pinch vectors, penalizes changes in joint position and velocity, and enforces joint limits and a per-step motion bound <span class="tex">\delta</span>. Every command is therefore feasible, and other joints can compensate when one saturates.</p>
+        <div class="eq" data-n="4"><div class="tex display">\begin{aligned}
+q_t^R=\arg\min_{q^R}\;&amp;\lVert e_y\rVert_2^2+w_\theta\lVert e_\theta\rVert_2^2+\sum_{k=2}^{5}w_p\,\gamma_{k,t}\lVert e_{r,k}\rVert_2^2\\
+&amp;+w_q\lVert q^R-q_{t-1}^R\rVert_2^2+w_{\dot q}\lVert q^R-2q_{t-1}^R+q_{t-2}^R\rVert_2^2\\
+\text{s.t.}\;\;&amp;q_{\min}^R\le q^R\le q_{\max}^R,\quad\lvert q^R-q_{t-1}^R\rvert\le\delta
+\end{aligned}</div></div>
+        <p>The residuals compare predictions with forward kinematics, e.g. <span class="tex">e_y=\hat y_t-y(q^R)</span>. Each pinch weight <span class="tex">\gamma_{k,t}</span> ramps continuously from 0 to 1 as the human thumb–finger distance drops below <span class="tex">d_{\mathrm{on}}</span>, avoiding discrete switching while keeping the fingers independent elsewhere. Following Kilohertz-Safe, the problem is linearized around the current state and solved in real time as a QP in the joint increment.</p>
+      </div>
+      <aside class="io-panel" aria-label="Stage 4 input and output">
+        <ul class="badges"><li class="badge online">Online</li></ul>
+        <dl class="io-list">
+          <div><dt>Input</dt><dd>Targets <span class="tex">\hat y_t,\ \hat\theta_t,\ \hat r_{k,t}</span>; previous commands <span class="tex">q_{t-1}^R,\ q_{t-2}^R</span></dd></div>
+          <div><dt>Output</dt><dd>Joint command <span class="tex">q_t^R\in\mathbb R^{20}</span> within limits</dd></div>
+          <div><dt>Object</dt><dd>Not observed</dd></div>
+          <div><dt>Compute</dt><dd>QP 0.43&nbsp;ms; 0.99&nbsp;ms per frame end to end</dd></div>
+        </dl>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================== TELEOPERATION ============================== -->
+  <section id="teleop" class="chapter" aria-labelledby="teleop-title">
+    <h2 id="teleop-title">Live teleoperation</h2>
+    <div id="gallery">
+      <p class="video-condition"><strong>Same operator, same gesture script, one take per retargeter.</strong> All three receive only the glove's 21 keypoints and command the 20-DoF Wuji hand; none observes an object. Glove on the left, robot hand on the right.</p>
+      <div class="case-controls">
+        <select id="case" aria-label="Choose gesture"></select>
+        <div class="case-stepper">
+          <button type="button" id="case-prev" aria-label="Previous gesture">‹</button>
+          <span class="case-count" id="case-count" aria-live="polite"></span>
+          <button type="button" id="case-next" aria-label="Next gesture">›</button>
+        </div>
+      </div>
+      <div class="video-stage">
+        <div class="video-viewport is-tiled" id="viewport">
+          <figure class="tile ours is-on" data-m="dexcore"><video muted playsinline preload="auto" aria-label="DexCoRe"></video><figcaption><span class="dot"></span>DexCoRe<span class="tag">ours</span></figcaption></figure>
+          <figure class="tile is-on" data-m="dexpilot"><video muted playsinline preload="auto" aria-label="DexPilot"></video><figcaption><span class="dot"></span>DexPilot</figcaption></figure>
+          <figure class="tile is-on" data-m="geort"><video muted playsinline preload="auto" aria-label="GeoRT"></video><figcaption><span class="dot"></span>GeoRT</figcaption></figure>
+        </div>
+        <div class="video-controls">
+          <button type="button" id="play">Play</button>
+          <div class="timeline"><input type="range" id="time" min="0" max="2" step="0.01" value="0" aria-label="Time within the gesture clip, seconds"><span class="moment" id="moment" aria-hidden="true"></span></div>
+          <span class="video-clock" id="clock" aria-hidden="true"></span>
+          <select id="speed" aria-label="Playback speed">
+            <option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option>
+          </select>
+          <div class="video-options">
+            <select id="view" aria-label="Video view">
+              <option value="all">All retargeters</option><option value="dexcore">DexCoRe</option><option value="dexpilot">DexPilot</option><option value="geort">GeoRT</option>
+            </select>
+            <button type="button" id="auto" class="video-auto-advance" role="switch" aria-checked="true"><span class="video-auto-track" aria-hidden="true"></span>Auto-advance</button>
+          </div>
+        </div>
+      </div>
+      <p class="case-note" id="case-note" aria-live="polite"></p>
+      <p class="source-note">Each clip is aligned on the moment that retargeter reaches the gesture (gold tick on the timeline), so the three views are comparable even though the takes were recorded separately.</p>
+    </div>
+    <figure class="project-figure">
+      <div class="zoom" data-zoom="1.7">
+        <img src="assets/p_fig_teleop_compare3.jpg" width="1400" height="703" loading="lazy" alt="Glove and robot photos for GeoRT, DexPilot and DexCoRe in the open-hand, thumb–index and four-finger pinch gestures.">
+      </div>
+      <figcaption><b>Figure 3.</b> Real-robot posture comparison across open-hand, thumb–index, and four-finger pinch gestures from synchronized live teleoperation (left: glove; right: robot). Boxes mark thumb/index posture and fingertip opposition. <span class="zoom-hint">Hover to zoom</span></figcaption>
+    </figure>
+  </section>
+
+  <!-- ============================== SIMULATION ============================== -->
+  <section id="benchmark" class="chapter" aria-labelledby="benchmark-title">
+    <h2 id="benchmark-title">Unseen-object evaluation</h2>
+    <p class="video-condition"><strong>Held-out paper cup, 981 left-hand contact frames.</strong> DexPilot is calibrated to the operator's hand scale and GeoRT is retrained on the same skeleton. TopoRetarget with contact memory observes the object offline and serves as a reference, not a competitor.</p>
+    <div class="card-heading controls-heading">
+      <div class="segmented" id="bm-metrics" role="group" aria-label="Metric"></div>
+    </div>
+    <div class="adaptation-layout">
+      <div class="plot-area"><div id="bm-chart"></div></div>
+      <aside class="point-panel" aria-live="polite">
+        <p class="case-label" id="bm-label"></p>
+        <p class="point-value" id="bm-value"></p>
+        <p class="point-change" id="bm-vs-base"></p>
+        <p class="point-change" id="bm-vs-ref"></p>
+        <p class="micro-note" id="bm-def"></p>
+      </aside>
+    </div>
+    <p class="chart-observation" id="bm-observation" aria-live="polite"></p>
+    <p class="source-note">Table I in the paper. All methods use identical per-frame rigid keypoint alignment. † Offline object-aware reference with contact memory (CM). Latency is measured on one CPU thread with batch size 1.</p>
+    <details class="data-detail">
+      <summary>All values (Table I)</summary>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead><tr><th scope="col">Method</th><th scope="col">E<sub>prec</sub> ↓ (mm)</th><th scope="col">Bone ↓ (°)</th><th scope="col">CC@5 ↑ (%)</th><th scope="col">Pen. ↓ (%)</th><th scope="col">Jit. ↓ (°)</th><th scope="col">Coup. ↓</th><th scope="col">Lat. ↓ (ms)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">DexPilot</th><td><b>9.5</b></td><td>21.7</td><td>36.4</td><td>63.4</td><td>0.8</td><td>0.117</td><td>1.4</td></tr>
+            <tr><th scope="row">GeoRT</th><td>23.5</td><td>33.1</td><td>19.5</td><td>81.3</td><td>0.9</td><td>0.065</td><td><b>0.26</b></td></tr>
+            <tr class="ours-row"><th scope="row">DexCoRe</th><td>12.0</td><td><b>7.4</b></td><td><b>45.9</b></td><td><b>27.4</b></td><td><b>0.6</b></td><td><b>0.050</b></td><td>0.99</td></tr>
+            <tr><th scope="row">TopoRetarget + CM †</th><td>11.9</td><td>7.8</td><td>59.2</td><td>27.7</td><td>1.7</td><td>0.048</td><td>13.2</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="source-note">Bold marks the best hand-only result.</p>
+    </details>
+  </section>
+
+  <!-- ============================== REAL WORLD ============================== -->
+  <section id="tasks" class="chapter" aria-labelledby="tasks-title">
+    <h2 id="tasks-title">Real-world teleoperation</h2>
+    <p class="video-condition"><strong>Three fine-manipulation tasks with unseen physical objects.</strong> One operator, 20 trials per method per task, on 20-DoF Wuji hands.</p>
+    <div class="card-heading controls-heading">
+      <div class="segmented" id="rw-metric" role="group" aria-label="Real-world metric"></div>
+    </div>
+    <div class="task-grid">
+      <article class="task-card">
+        <img src="assets/p_task_cap.jpg" width="1770" height="560" loading="lazy" alt="Two Wuji hands unscrewing the cap of a plastic bottle.">
+        <h3>Cap unscrewing <small>bimanual</small></h3>
+        <p class="task-desc">Hold a bottle in one hand and unscrew its cap with the other.</p>
+        <div class="mini" data-task="cap"></div>
+      </article>
+      <article class="task-card">
+        <img src="assets/p_task_cup.jpg" width="1471" height="560" loading="lazy" alt="Two Wuji hands pinching the rims of two stacked paper cups.">
+        <h3>Cup separation <small>bimanual</small></h3>
+        <p class="task-desc">Pinch the thin rims to separate two stacked paper cups.</p>
+        <div class="mini" data-task="cup"></div>
+      </article>
+      <article class="task-card">
+        <img src="assets/p_task_pen.jpg" width="1283" height="560" loading="lazy" alt="A Wuji hand holding a white pen between its fingers.">
+        <h3>Pen regrasp <small>single hand</small></h3>
+        <p class="task-desc">Rotate a pen in-hand from the index, middle and ring fingers into a thumb–index–middle pinch.</p>
+        <div class="mini" data-task="pen"></div>
+      </article>
+    </div>
+    <p class="chart-observation" id="rw-observation" aria-live="polite"></p>
+    <p class="source-note">Table II in the paper. Completion time averages all trials, with failures and timeouts counted at the cap (45&nbsp;s, 60&nbsp;s and 60&nbsp;s); whiskers show ±1 standard deviation, clipped at the cap.</p>
+    <details class="data-detail">
+      <summary>All values (Table II)</summary>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr><th scope="col" rowspan="2">Method</th><th scope="colgroup" colspan="2">Cap unscrewing</th><th scope="colgroup" colspan="2">Cup separation</th><th scope="colgroup" colspan="2">Pen regrasp</th><th scope="col" rowspan="2">Mean succ. ↑ (%)</th></tr>
+            <tr><th scope="col">Succ. ↑ (%)</th><th scope="col">Time ↓ (s)</th><th scope="col">Succ. ↑ (%)</th><th scope="col">Time ↓ (s)</th><th scope="col">Succ. ↑ (%)</th><th scope="col">Time ↓ (s)</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">DexPilot</th><td>80</td><td>30.5 ± 9.5</td><td>65</td><td>41.2 ± 18.1</td><td>5</td><td>57.3 ± 11.9</td><td>50.0</td></tr>
+            <tr><th scope="row">GeoRT</th><td>90</td><td>28.9 ± 8.1</td><td>20</td><td>54.6 ± 13.7</td><td>35</td><td>42.5 ± 24.6</td><td>48.3</td></tr>
+            <tr class="ours-row"><th scope="row">DexCoRe</th><td><b>100</b></td><td><b>24.6 ± 4.2</b></td><td><b>90</b></td><td><b>19.6 ± 16.5</b></td><td><b>75</b></td><td><b>26.1 ± 21.8</b></td><td><b>88.3</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <!-- ============================== HYPOTHESES ============================== -->
+
+  <!-- ============================== METRICS ============================== -->
+  <section id="protocol" class="chapter protocol" aria-labelledby="protocol-title">
+    <details id="protocol-details">
+      <summary><h2 id="protocol-title">Metrics and setup</h2></summary>
+      <dl id="metric-defs"></dl>
+      <h3>Setup</h3>
+      <ul class="setup">
+        <li>Manus gloves, using the standard 21-keypoint subset without the four metacarpal bases; 20-DoF Wuji hands.</li>
+        <li>One operator; 57,427 left-hand and 63,648 right-hand simulated precision-grasp frames across nine training objects.</li>
+        <li>Unseen-object evaluation on 981 left-hand contact frames of a held-out paper cup, with identical per-frame rigid keypoint alignment for every method.</li>
+        <li>Latency on an AMD Ryzen&nbsp;5 9600X, one thread, batch size 1.</li>
+      </ul>
+    </details>
+  </section>
+
+  <!-- ============================== CITATION ============================== -->
+  <section id="citation" class="chapter" aria-labelledby="citation-title">
+    <div class="card-heading">
+      <h2 id="citation-title">Citation</h2>
+      <button type="button" class="citation-copy" id="copy-bib">Copy BibTeX</button>
+    </div>
+    <pre class="citation-code"><code id="bib">@misc{dexcore2026,
+  title  = {DexCoRe: Hand-Only Dexterous Retargeting from Offline Hand--Object Interactions},
+  author = {Anonymous},
+  note   = {Under review, Paper ID 1459},
+  year   = {2026}
+}</code></pre>
+  </section>
+  <noscript><p>Enable JavaScript to play the videos and use the interactive charts.</p></noscript>
+  <p class="back-link"><a href="#top">Back to top ↑</a></p>
+</main>
+<div id="tip" class="metric-tip" role="tooltip" hidden></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const signed = (x, dp) => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(dp);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---------- math: KaTeX renders to native MathML; without it the TeX source stays visible ----------
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!window.katex) return;
+    $$('.tex').forEach(n => {
+      try {
+        katex.render(n.textContent, n, { displayMode: n.classList.contains('display'), output: 'mathml', throwOnError: true });
+        n.classList.add('is-math');
+      } catch (e) { /* keep the source */ }
+    });
+  });
+
+  // ---------- tooltip (metric definitions, bar values) ----------
+  const tip = $('#tip');
+  let tipOwner = null;
+  function placeTip() {
+    if (!tipOwner) return;
+    const r = tipOwner.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8) + 'px';
+    tip.style.top = (r.bottom + 8 + h > innerHeight - 8 ? r.top - h - 8 : r.bottom + 8) + 'px';
+  }
+  function showTip(owner, html) { tip.innerHTML = html; tip.hidden = false; tipOwner = owner; placeTip(); }
+  function hideTip() { tip.hidden = true; tipOwner = null; }
+  function describe(owner, html) {
+    owner.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') showTip(owner, html); });
+    owner.addEventListener('pointerleave', hideTip);
+    owner.addEventListener('focus', () => { if (owner.matches(':focus-visible')) showTip(owner, html); });
+    owner.addEventListener('blur', hideTip);
+  }
+  addEventListener('scroll', placeTip, { passive: true });
+  addEventListener('resize', placeTip);
+  addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+
+  // ---------- segmented controls ----------
+  function segmented(host, choices, onSelect) {
+    host.replaceChildren(...choices.map(c => {
+      const b = el('button');
+      b.type = 'button'; b.dataset.value = c.key; b.setAttribute('aria-pressed', 'false');
+      if (c.swatch) { const s = el('span', 'swatch'); s.style.background = c.swatch; s.setAttribute('aria-hidden', 'true'); b.append(s); }
+      const t = el('span'); t.innerHTML = c.label; b.append(t);
+      if (c.tip) { b.classList.add('has-tip'); describe(b, c.tip); }
+      b.addEventListener('click', () => onSelect(c.key));
+      return b;
+    }));
+  }
+  const press = (host, key) => $$('button', host).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === String(key))));
+
+  // ---------- bar chart: rows of label | track | value (ReDexT style) ----------
+  function barChart(host, rows, { max, ticks, tickFmt, label }) {
+    const chart = el('div', 'bar-chart');
+    chart.setAttribute('role', 'img');
+    chart.setAttribute('aria-label', label);
+    const axis = el('div', 'bar-axis');
+    ticks.forEach(t => axis.append(el('span', '', tickFmt(t))));
+    chart.append(el('span'), axis, el('span'));
+    for (const r of rows) {
+      if (r.divider) { chart.append(el('div', 'bar-divider')); continue; }
+      const lab = el('div', 'bar-label', r.name);
+      if (r.caption) lab.append(el('small', '', r.caption));
+      const track = el('div', 'bar-track');
+      track.style.setProperty('--n', ticks.length - 1);
+      const bar = el('span', 'bar ' + r.kind);
+      bar.style.width = Math.min(100, r.value / max * 100) + '%';
+      track.append(bar);
+      if (r.sd != null) {
+        const lo = Math.max(0, r.value - r.sd), hi = Math.min(max, r.value + r.sd);
+        const sd = el('span', 'bar-sd' + (r.value + r.sd > max ? ' clipped' : ''));
+        sd.style.left = lo / max * 100 + '%';
+        sd.style.width = (hi - lo) / max * 100 + '%';
+        track.append(sd);
+      }
+      describe(track, r.tip);
+      const val = el('div', 'bar-value');
+      val.innerHTML = r.display;
+      chart.append(lab, track, val);
+    }
+    host.replaceChildren(chart);
+  }
+
+  // ============================== METHOD: stage explorer over Figure 2 ==============================
+  const PANELS = {   // fractions of the figure, from build_project_assets_claude.py
+    1: [0.0067, 0.0114, 0.4836, 0.4556], 2: [0.0067, 0.5030, 0.4836, 0.4841],
+    3: [0.5094, 0.0114, 0.4836, 0.4556], 4: [0.5094, 0.5030, 0.4836, 0.4841],
+  };
+  const STAGES = [
+    { key: 0, label: 'Overview' },
+    { key: 1, label: '1 · Collect', swatch: 'var(--s1)', name: 'Simulated data collection' },
+    { key: 2, label: '2 · Reference', swatch: 'var(--s2)', name: 'Offline reference generation' },
+    { key: 3, label: '3 · Learn', swatch: 'var(--s3)', name: 'Structured correspondence learning' },
+    { key: 4, label: '4 · Decode', swatch: 'var(--s4)', name: 'Constrained QP decoding' },
+  ];
+  const figView = $('#fig2-view'), canvas = $('#fig2-canvas'), spot = $('#fig2-spot');
+  const pct = x => x * 100 + '%';
+  for (const [k, [x, y, w, h]] of Object.entries(PANELS)) {
+    const b = el('button', 'hotspot');
+    b.type = 'button'; b.dataset.stage = k;
+    Object.assign(b.style, { left: pct(x), top: pct(y), width: pct(w), height: pct(h) });
+    b.style.setProperty('--c', `var(--s${k})`);
+    b.setAttribute('aria-label', `Stage ${k}: ${STAGES[k].name}`);
+    b.addEventListener('click', () => showStage(+k));
+    canvas.append(b);
+  }
+  function showStage(k) {
+    press($('#stage-buttons'), k);
+    $$('.stage-pane').forEach(p => { p.hidden = p.dataset.pane !== String(k); });
+    $$('.hotspot', canvas).forEach(b => b.classList.toggle('is-active', b.dataset.stage === String(k)));
+    figView.classList.toggle('is-zoomed', k > 0);
+    if (!k) { Object.assign(canvas.style, { width: '100%', left: '0%', top: '0%' }); return; }
+    const [x, y, w, h] = PANELS[k], pad = 0.008;
+    const X = x - pad, Y = y - pad, W = w + 2 * pad, H = h + 2 * pad;
+    const s = Math.min(1 / W, 1 / H);
+    const clamp = v => Math.min(0, Math.max(1 - s, v));
+    Object.assign(canvas.style, { width: pct(s), left: pct(clamp(0.5 - s * (X + W / 2))), top: pct(clamp(0.5 - s * (Y + H / 2))) });
+    Object.assign(spot.style, { left: pct(x), top: pct(y), width: pct(w), height: pct(h) });
+  }
+  segmented($('#stage-buttons'), STAGES, showStage);
+  showStage(0);
+
+  // ============================== TELEOPERATION gallery ==============================
+  const METHODS = ['dexcore', 'dexpilot', 'geort'];
+  const SESSIONS = { s1: 'Finger oppositions', s2: 'Four-finger shapes' };
+  // moment (s) at which each take reaches the gesture: [session, name, geort, dexpilot, dexcore]
+  const CASES = [
+    ['s1', 'Thumb–index', 1.6, 2.1, 1.6], ['s1', 'Thumb–middle', 5.8, 7.5, 4.3], ['s1', 'Open hand', 8.45, 8.5, 5.25],
+    ['s1', 'Thumb–ring', 10.2, 9.7, 6.6], ['s1', 'Thumb–little', 14.2, 12.0, 8.8], ['s1', 'Crossed fingers', 17.0, 17.0, 14.25],
+    ['s1', 'Fist', 23.3, 23.55, 20.2], ['s1', 'Hook', 28.0, 27.55, 24.6], ['s1', 'Open hand', 30.6, 29.75, 26.8],
+    ['s2', 'Open hand', 0.5, 1.0, 0.3], ['s2', 'Index-up claw', 3.85, 4.65, 2.75], ['s2', 'Four-finger claw', 6.5, 10.0, 5.55],
+    ['s2', 'Thumb slide', 10.5, 12.0, 8.0], ['s2', 'Four-finger pinch', 26.0, 24.0, 24.8], ['s2', 'Flat hand, thumb in', 31.75, 27.9, 27.65],
+  ].map(([s, name, geort, dexpilot, dexcore]) => ({ s, name, t: { geort, dexpilot, dexcore } }));
+  const counter = { s1: 0, s2: 0 };
+  CASES.forEach(c => { c.k = counter[c.s]++; });
+  const NOTES = { 's1:6': 'A fist is a whole-hand power grasp, outside DexCoRe’s fingertip precision-grasp focus (see Limitations).' };
+  const LEAD = 1.0, TAIL = 1.0;
+
+  const gallery = $('#gallery'), viewport = $('#viewport'), timeIn = $('#time');
+  const vids = Object.fromEntries(METHODS.map(m => [m, $(`.tile[data-m="${m}"] video`, viewport)]));
+  const st = { i: 0, view: 'all', want: !reduceMotion, inView: false, auto: true, rate: 1, raf: 0, scrub: false };
+  let seg = null;
+  const shown = () => (st.view === 'all' ? METHODS : [st.view]);
+  const leader = () => (st.view === 'all' ? 'dexcore' : st.view);
+  const running = () => st.want && st.inView && !document.hidden;
+
+  const caseSel = $('#case');
+  for (const [s, label] of Object.entries(SESSIONS)) {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    CASES.forEach((c, i) => { if (c.s === s) group.append(new Option(c.name, String(i))); });
+    caseSel.append(group);
+  }
+
+  function seekAll(rel) {
+    for (const m of METHODS) {
+      const v = vids[m];
+      if (v.readyState >= 1) { v.currentTime = seg.start(m) + rel; v._rel = null; } else v._rel = rel;
+    }
+  }
+  function draw(rel) {
+    rel = Math.min(Math.max(rel, 0), seg.len);
+    if (!st.scrub) timeIn.value = rel.toFixed(2);
+    $('#clock').textContent = `${rel.toFixed(2)} / ${seg.len.toFixed(2)} s`;
+  }
+  const relNow = () => vids[leader()].currentTime - seg.start(leader());
+
+  function showCase(i) {
+    st.i = (i + CASES.length) % CASES.length;
+    const c = CASES[st.i];
+    const lead = Math.min(LEAD, ...METHODS.map(m => c.t[m]));
+    seg = { lead, len: lead + TAIL, start: m => c.t[m] - lead };
+    caseSel.value = String(st.i);
+    $('#case-count').textContent = `${st.i + 1} / ${CASES.length}`;
+    const still = String(c.k).padStart(2, '0');
+    for (const m of METHODS) {
+      const v = vids[m], src = `assets/${c.s}_${m}.mp4`;
+      v.poster = `assets/${c.s}_${still}_${m}.jpg`;
+      if (v.dataset.src !== src) { v.dataset.src = src; v.src = src; v.defaultPlaybackRate = v.playbackRate = st.rate; }
+    }
+    seekAll(0);
+    timeIn.max = seg.len.toFixed(2);
+    $('#moment').style.setProperty('--at', seg.lead / seg.len);
+    $('#case-note').textContent = NOTES[`${c.s}:${c.k}`] || '';
+    draw(0);
+    sync();
+  }
+  function frame() {
+    st.raf = 0;
+    if (!running()) return;
+    const rel = relNow();
+    if (rel >= seg.len) {
+      if (st.auto) { showCase(st.i + 1); return; }
+      seekAll(0); draw(0);
+    } else {
+      if (st.view === 'all') {
+        for (const m of METHODS.slice(1)) {
+          const v = vids[m], want = seg.start(m) + rel;
+          if (v.readyState >= 2 && !v.seeking && Math.abs(v.currentTime - want) > 0.15) v.currentTime = want;
+        }
+      }
+      draw(rel);
+    }
+    st.raf = requestAnimationFrame(frame);
+  }
+  function sync() {
+    const on = shown();
+    for (const m of METHODS) {
+      const v = vids[m];
+      if (running() && on.includes(m)) { if (v.readyState >= 1 && v.paused) v.play().catch(() => {}); }
+      else if (!v.paused) v.pause();
+    }
+    $('#play').textContent = st.want ? 'Pause' : 'Play';
+    if (running() && !st.raf) st.raf = requestAnimationFrame(frame);
+  }
+  for (const m of METHODS) {
+    const v = vids[m];
+    v.muted = true;
+    v.addEventListener('loadedmetadata', () => {
+      if (v._rel != null) { v.currentTime = seg.start(m) + v._rel; v._rel = null; }
+      if (running() && shown().includes(m)) v.play().catch(() => {});
+    });
+    v.addEventListener('ended', () => { if (m === leader() && running()) (st.auto ? showCase(st.i + 1) : (seekAll(0), sync())); });
+  }
+  $('#play').addEventListener('click', () => { st.want = !st.want; sync(); });
+  $('#case-prev').addEventListener('click', () => showCase(st.i - 1));
+  $('#case-next').addEventListener('click', () => showCase(st.i + 1));
+  caseSel.addEventListener('change', () => showCase(+caseSel.value));
+  timeIn.addEventListener('pointerdown', () => { st.scrub = true; });
+  addEventListener('pointerup', () => { st.scrub = false; });
+  timeIn.addEventListener('input', () => { seekAll(+timeIn.value); draw(+timeIn.value); });
+  $('#speed').addEventListener('change', e => {
+    st.rate = +e.target.value;
+    METHODS.forEach(m => { vids[m].defaultPlaybackRate = vids[m].playbackRate = st.rate; });
+  });
+  $('#view').addEventListener('change', e => {
+    const rel = Math.min(Math.max(relNow(), 0), seg.len);
+    st.view = e.target.value;
+    viewport.classList.toggle('is-tiled', st.view === 'all');
+    $$('.tile', viewport).forEach(t => t.classList.toggle('is-on', st.view === 'all' || t.dataset.m === st.view));
+    seekAll(rel);
+    sync();
+  });
+  $('#auto').addEventListener('click', e => {
+    st.auto = !st.auto;
+    e.currentTarget.setAttribute('aria-checked', String(st.auto));
+  });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry]) => { st.inView = entry.isIntersecting; sync(); }, { threshold: 0.2 }).observe(gallery);
+  } else st.inView = true;
+  document.addEventListener('visibilitychange', sync);
+  showCase(0);
+
+  // ============================== SIMULATION: Table I ==============================
+  const T1 = [
+    { name: 'DexPilot', kind: 'base', caption: 'Hand-only', v: { eprec: '9.5', bone: '21.7', cc: '36.4', pen: '63.4', jit: '0.8', coup: '0.117', lat: '1.4' } },
+    { name: 'GeoRT', kind: 'base', caption: 'Hand-only', v: { eprec: '23.5', bone: '33.1', cc: '19.5', pen: '81.3', jit: '0.9', coup: '0.065', lat: '0.26' } },
+    { name: 'DexCoRe', kind: 'ours', caption: 'Hand-only · ours', v: { eprec: '12.0', bone: '7.4', cc: '45.9', pen: '27.4', jit: '0.6', coup: '0.050', lat: '0.99' } },
+    { name: 'TopoRetarget + CM', kind: 'ref', caption: 'Object-aware · offline †', v: { eprec: '11.9', bone: '7.8', cc: '59.2', pen: '27.7', jit: '1.7', coup: '0.048', lat: '13.2' } },
+  ];
+  const MET = {
+    eprec: { label: 'E<sub>prec</sub>', name: 'Contact-keypoint error', group: 'Posture', unit: ' mm', dp: 1, lower: true, max: 24,
+      def: 'Mean robot–human distal-keypoint distance over contacting finger segments in contact frames.',
+      obs: 'DexPilot has the lowest contact-keypoint error because it directly minimizes fingertip-position error without collision constraints, at the cost of much larger bone error and penetration. DexCoRe is within 0.1 mm of the object-aware reference.' },
+    bone: { label: 'Bone', name: 'Bone error', group: 'Posture', unit: '°', dp: 1, lower: true, max: 36,
+      def: 'Mean angular error across all 15 finger bones.',
+      obs: 'DexCoRe cuts bone error to 7.4°, from 21.7° for DexPilot and 33.1° for GeoRT, and sits 0.4° below the frame-by-frame object-aware reference.' },
+    cc: { label: 'CC@5', name: '5 mm contact coverage', group: 'Contact', unit: '%', dp: 1, lower: false, max: 100,
+      def: 'Share of fingertip-contact frames in which all contacting robot distal links lie within |SDF| ≤ 5 mm of the object.',
+      obs: 'DexCoRe keeps 45.9% of fingertip-contact frames within 5 mm of the surface, against 36.4% and 19.5% for the hand-only baselines. The object-aware reference reaches 59.2%: the remaining gap is fine surface contact, where runtime object geometry still helps.' },
+    pen: { label: 'Pen.', name: 'Excess penetration', group: 'Contact', unit: '%', dp: 1, lower: true, max: 100,
+      def: 'Share of contact frames in which the robot’s maximum penetration exceeds the human hand’s by more than 2 mm.',
+      obs: 'Excess penetration falls to 27.4% of contact frames, from 63.4% for DexPilot and 81.3% for GeoRT, matching the object-aware reference at 27.7%.' },
+    jit: { label: 'Jit.', name: 'Jitter', group: 'Control', unit: '°', dp: 1, lower: true, max: 2,
+      def: 'RMS second-order joint difference Δ²q of the commands.',
+      obs: 'With QP temporal smoothing, DexCoRe has the lowest jitter (0.6°); the frame-by-frame object-aware reference jitters most (1.7°).' },
+    coup: { label: 'Coup.', name: 'Cross-finger coupling', group: 'Control', unit: '', dp: 3, lower: true, max: 0.12,
+      def: 'Mean ratio of the four non-active fingers’ to the active finger’s maximum endpoint joint change, over eight single-finger segments spanning all five fingers.',
+      obs: 'Among hand-only methods, moving one finger disturbs the others least with DexCoRe (0.050, against 0.117 for DexPilot and 0.065 for GeoRT), close to the object-aware reference (0.048).' },
+    lat: { label: 'Lat.', name: 'CPU latency', group: 'Control', unit: ' ms', dp: 2, lower: true, max: 16,
+      def: 'Per-frame CPU time on one thread with batch size 1 (AMD Ryzen 5 9600X).',
+      obs: 'DexCoRe runs in 0.99 ms per frame (MLP 0.56 ms + QP 0.43 ms), about 13× faster than the object-aware reference at 13.2 ms; GeoRT’s single network is fastest at 0.26 ms.' },
+  };
+  function showBenchmark(key) {
+    const m = MET[key];
+    press($('#bm-metrics'), key);
+    const val = r => Number(r.v[key]);
+    const hand = T1.filter(r => r.kind !== 'ref').sort((a, b) => (m.lower ? val(a) - val(b) : val(b) - val(a)));
+    const ref = T1.find(r => r.kind === 'ref');
+    const show = r => r.v[key] + m.unit;
+    const row = r => ({ name: r.name, caption: r.caption, kind: r.kind, value: val(r), display: show(r), tip: `<b>${r.name}</b> · ${m.name}: ${show(r)}` });
+    const ticks = [0, 1, 2, 3, 4].map(i => +(m.max * i / 4).toFixed(3));
+    barChart($('#bm-chart'), [...hand.map(row), { divider: true }, row(ref)], {
+      max: m.max, ticks, tickFmt: t => (t === m.max ? t + m.unit : String(t)),
+      label: `${m.name}, ${m.lower ? 'lower' : 'higher'} is better. ` + T1.map(r => `${r.name} ${show(r)}`).join(', '),
+    });
+    const ours = T1.find(r => r.kind === 'ours');
+    const base = hand.find(r => r.kind === 'base');
+    const du = m.unit === '%' ? ' pts' : m.unit;
+    $('#bm-label').textContent = `DexCoRe · ${m.name}`;
+    $('#bm-value').innerHTML = `${show(ours)}<small>${m.lower ? 'lower' : 'higher'} is better</small>`;
+    $('#bm-vs-base').innerHTML = `<b>${signed(val(ours) - val(base), m.dp)}${du}</b> vs. ${base.name}, the best hand-only baseline`;
+    $('#bm-vs-ref').innerHTML = `<b>${signed(val(ours) - val(ref), m.dp)}${du}</b> vs. the object-aware reference †`;
+    $('#bm-def').textContent = `${m.group}. ${m.def}`;
+    $('#bm-observation').textContent = m.obs;
+  }
+  segmented($('#bm-metrics'), Object.entries(MET).map(([key, m]) => ({ key, label: m.label, tip: `<b>${m.name}</b> (${m.lower ? 'lower' : 'higher'} is better). ${m.def}` })), showBenchmark);
+  showBenchmark('bone');
+
+  // ============================== REAL WORLD: Table II ==============================
+  const TASKS = [{ key: 'cap', name: 'Cap unscrewing', cap: 45 }, { key: 'cup', name: 'Cup separation', cap: 60 }, { key: 'pen', name: 'Pen regrasp', cap: 60 }];
+  const T2 = [
+    { name: 'DexCoRe', kind: 'ours', succ: { cap: 100, cup: 90, pen: 75 }, time: { cap: [24.6, 4.2], cup: [19.6, 16.5], pen: [26.1, 21.8] } },
+    { name: 'DexPilot', kind: 'base', succ: { cap: 80, cup: 65, pen: 5 }, time: { cap: [30.5, 9.5], cup: [41.2, 18.1], pen: [57.3, 11.9] } },
+    { name: 'GeoRT', kind: 'base', succ: { cap: 90, cup: 20, pen: 35 }, time: { cap: [28.9, 8.1], cup: [54.6, 13.7], pen: [42.5, 24.6] } },
+  ];
+  const RW_OBS = {
+    succ: 'Mean success across the three tasks rises to 88.3%, from 50.0% with DexPilot and 48.3% with GeoRT. The margins are largest on cup separation (90% vs. 65% and 20%) and pen regrasp (75% vs. 5% and 35%).',
+    time: 'DexCoRe is fastest on every task: 24.6 s vs. 28.9–30.5 s for cap unscrewing, 19.6 s vs. 41.2–54.6 s for cup separation, and 26.1 s vs. 42.5–57.3 s for pen regrasp.',
+  };
+  function showReal(metric) {
+    press($('#rw-metric'), metric);
+    for (const t of TASKS) {
+      const host = $(`.mini[data-task="${t.key}"]`);
+      if (metric === 'succ') {
+        barChart(host, T2.map(r => {
+          const p = r.succ[t.key];
+          return { name: r.name, kind: r.kind, value: p, display: `${p}%<br><small>${p / 5} / 20</small>`, tip: `<b>${r.name}</b> · ${t.name}: ${p / 5} of 20 trials succeeded` };
+        }), { max: 100, ticks: [0, 50, 100], tickFmt: v => (v === 100 ? '100%' : String(v)), label: `${t.name} success rate: ` + T2.map(r => `${r.name} ${r.succ[t.key]}%`).join(', ') });
+      } else {
+        barChart(host, T2.map(r => {
+          const [mu, sd] = r.time[t.key];
+          return { name: r.name, kind: r.kind, value: mu, sd, display: `${mu.toFixed(1)} s<br><small>± ${sd.toFixed(1)}</small>`, tip: `<b>${r.name}</b> · ${t.name}: ${mu.toFixed(1)} ± ${sd.toFixed(1)} s` };
+        }), { max: t.cap, ticks: t.cap === 45 ? [0, 15, 30, 45] : [0, 20, 40, 60], tickFmt: v => (v === t.cap ? `cap ${v} s` : String(v)), label: `${t.name} completion time: ` + T2.map(r => `${r.name} ${r.time[t.key][0]} s`).join(', ') });
+      }
+    }
+    $('#rw-observation').textContent = RW_OBS[metric];
+  }
+  segmented($('#rw-metric'), [
+    { key: 'succ', label: 'Success rate', tip: '<b>Success rate</b> over 20 trials per method and task.' },
+    { key: 'time', label: 'Completion time', tip: '<b>Completion time</b>, mean ± s.d. over all trials; failures and timeouts count at the cap.' },
+  ], showReal);
+  showReal('succ');
+
+  // ============================== HYPOTHESES ==============================
+  // (section removed)
+
+  // ============================== METRICS ==============================
+  const defs = $('#metric-defs');
+  for (const m of Object.values(MET)) {
+    const d = el('div');
+    const dt = el('dt'); dt.innerHTML = `${m.label} <small>(${m.unit.trim() || 'ratio'}, ${m.lower ? 'lower' : 'higher'} is better)</small>`;
+    d.append(dt, el('dd', '', `${m.name}. ${m.def}`));
+    defs.append(d);
+  }
+  for (const [t, dd] of [['Succ.', 'Success rate over 20 trials per method and task.'],
+                         ['Time', 'Completion time over all trials, mean ± s.d.; failures and timeouts count at the cap (45 s, 60 s, 60 s).']]) {
+    const d = el('div'); d.append(el('dt', '', t), el('dd', '', dd)); defs.append(d);
+  }
+  const protocol = $('#protocol-details');
+  const openProtocol = () => { if (location.hash === '#protocol') protocol.open = true; };
+  $('.contents a[href="#protocol"]').addEventListener('click', () => { protocol.open = true; });
+  addEventListener('hashchange', openProtocol);
+  openProtocol();
+
+  // ============================== LOUPE magnifier ==============================
+  document.querySelectorAll('.zoom').forEach(box => {
+    const img = box.querySelector('img');
+    const scale = parseFloat(box.dataset.zoom) || 2.5;
+    const loupe = document.createElement('div');
+    loupe.className = 'loupe';
+    box.appendChild(loupe);
+    const setBg = () => { loupe.style.backgroundImage = `url("${img.currentSrc || img.src}")`; };
+    if (img.complete) setBg(); else img.addEventListener('load', setBg);
+    box.addEventListener('mousemove', e => {
+      const r = img.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      if (x < 0 || y < 0 || x > r.width || y > r.height) { loupe.style.opacity = 0; return; }
+      const lw = loupe.offsetWidth, lh = loupe.offsetHeight, off = 20;
+      let lx = x + off, ly = y - lh - off;
+      if (lx + lw > r.width) lx = x - lw - off;
+      if (ly < 0) ly = y + off;
+      loupe.style.opacity = 1;
+      loupe.style.left = lx + 'px';
+      loupe.style.top  = ly + 'px';
+      loupe.style.backgroundSize = (r.width * scale) + 'px ' + (r.height * scale) + 'px';
+      loupe.style.backgroundPosition = `-${x * scale - lw / 2}px -${y * scale - lh / 2}px`;
+    });
+    box.addEventListener('mouseleave', () => { loupe.style.opacity = 0; });
+  });
+
+  // ============================== CITATION ==============================
+  $('#copy-bib').addEventListener('click', e => {
+    const btn = e.currentTarget, code = $('#bib');
+    const done = text => { btn.textContent = text; setTimeout(() => { btn.textContent = 'Copy BibTeX'; }, 1600); };
+    const select = () => { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); done('Selected, press Ctrl+C'); };
+    if (navigator.clipboard) navigator.clipboard.writeText(code.textContent).then(() => done('Copied'), select);
+    else select();
+  });
+})();
+</script>
+</body>
+</html>
